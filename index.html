@@ -1874,8 +1874,8 @@
           }))
         );
         const ts = [
-          ...sales.filter(s => saleEffAt(s) >= t0 && !isDropoffSale(s)),
-          ...dropoffTodayRows
+          ...sales.filter(s => !s.voided && saleEffAt(s) >= t0 && !isDropoffSale(s)),
+          ...dropoffTodayRows.filter(s => !s.voided)
         ].sort((a, b) => saleEffAt(b) - saleEffAt(a));
         const ok = ts.filter(s => !s.voided);
         const t1 = new Date(s0.getTime()); t1.setDate(t1.getDate() + 1);
@@ -1956,8 +1956,7 @@
             h('div', { class: 'li' }, h('span', {}, 'လက်ရှိ ကြွေးကျန် (ဖောက်သည်အားလုံး)'), h('b', { style: 'color:var(--red)' }, money(outstandingAllCustomers))),
             by.pending > 0 ? h('div', { class: 'li' }, h('span', {}, 'COD / Invoice မရသေးသောငွေ'), h('b', { style: 'color:var(--red)' }, money(by.pending))) : '',
             h('div', { class: 'li' }, h('span', {}, 'FOC (လှူ/လက်ဆောင်)'), h('b', {}, focN + ' ခု')),
-            h('div', { class: 'li' }, h('span', {}, 'အရင်ကြွေး ပြန်ဆပ်ငွေ (လက်ရှိကြွေးနှင့် ချိတ်ဆက်နိုင်သော)'), h('b', {}, money(debtCollectedTotal))),
-            unallocatedDebtCollectedTotal > 0.5 ? h('div', { class: 'li' }, h('span', {}, 'ကြိုတင်ပေးငွေ / ကြွေးစာရင်းမချိတ်ဆက်ရသေး'), h('b', {}, money(unallocatedDebtCollectedTotal))) : '',
+            h('div', { class: 'li' }, h('span', {}, 'ကြွေးကောက်'), h('b', {}, money(debtCollectedTotal))),
             codCollectedTotal ? h('div', { class: 'li' }, h('span', {}, 'COD ကောက်ခံငွေ'), h('b', {}, money(codCollectedTotal))) : '',
             invoiceCollectedTotal ? h('div', { class: 'li' }, h('span', {}, 'Invoice ငွေလက်ခံ'), h('b', {}, money(invoiceCollectedTotal))) : '',
             h('div', { class: 'li' }, h('span', {}, 'ဆိုင်ထဲ ငွေသားဝင် (အသားတင်)'), h('b', {}, money(pin.cash + col.cash - gasRefundToday)))
