@@ -7,7 +7,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <title>AUNG Gas Solutions POS v24-s63-dev</title>
+  <title>AUNG Gas Solutions POS v24-s64-dev</title>
   <style>
     :root {
       --navy: #0B1F3A;
@@ -1924,18 +1924,27 @@
         const actualTodaySales = by.cash + by.kpay + by.wave + by.aya + by.credit + by.pending;
         const gasRefundToday = cf.filter(e => e.type === 'gas_ret' && !e.voided && e.at >= t0 && e.m === 'cash').reduce((a, e) => a + e.amt, 0);
 
+        // Keep sales revenue and later debt/COD/invoice collections visually separate.
         const row = k => h('div', { class: 'li' },
           h('span', {}, PAY[k]),
-          h('b', {}, money(pin[k]) + (debtCol[k] ? ' + အကြွေးဆပ်ငွေ ' + money(debtCol[k]) : '') + (codCol[k] ? ' + COD ကောက်ခံ ' + money(codCol[k]) : '') + (invoiceCol[k] ? ' + Invoice ငွေလက်ခံ ' + money(invoiceCol[k]) : ''))
+          h('b', {}, money(pin[k]))
         );
+        const debtCollectedTotal = Object.values(debtCol).reduce((a, n) => a + n, 0);
+        const codCollectedTotal = Object.values(codCol).reduce((a, n) => a + n, 0);
+        const invoiceCollectedTotal = Object.values(invoiceCol).reduce((a, n) => a + n, 0);
+        const outstandingAllCustomers = customers().reduce((a, c) => a + Math.max(0, Number(c.bal) || 0), 0);
 
         today.replaceChildren(
           h('h2', {}, 'ယနေ့ ရောင်းချမှု: ' + money(actualTodaySales)),
           h('div', { class: 'card' },
             row('cash'), row('kpay'), row('wave'), row('aya'),
-            h('div', { class: 'li' }, h('span', {}, 'ကြွေး (မရသေး)'), h('b', {}, money(by.credit))),
-            by.pending > 0 ? h('div', { class: 'li' }, h('span', {}, 'ကြွေးဆပ်ရန် ကျန်ငွေ'), h('b', { style: 'color:var(--red)' }, money(by.pending))) : '',
+            h('div', { class: 'li' }, h('span', {}, 'ယနေ့ အကြွေးရောင်း'), h('b', {}, money(by.credit))),
+            h('div', { class: 'li' }, h('span', {}, 'လက်ရှိ ကြွေးကျန် (ဖောက်သည်အားလုံး)'), h('b', { style: 'color:var(--red)' }, money(outstandingAllCustomers))),
+            by.pending > 0 ? h('div', { class: 'li' }, h('span', {}, 'COD / Invoice မရသေးသောငွေ'), h('b', { style: 'color:var(--red)' }, money(by.pending))) : '',
             h('div', { class: 'li' }, h('span', {}, 'FOC (လှူ/လက်ဆောင်)'), h('b', {}, focN + ' ခု')),
+            h('div', { class: 'li' }, h('span', {}, 'အရင်ကြွေး ပြန်ဆပ်ငွေ'), h('b', {}, money(debtCollectedTotal))),
+            codCollectedTotal ? h('div', { class: 'li' }, h('span', {}, 'COD ကောက်ခံငွေ'), h('b', {}, money(codCollectedTotal))) : '',
+            invoiceCollectedTotal ? h('div', { class: 'li' }, h('span', {}, 'Invoice ငွေလက်ခံ'), h('b', {}, money(invoiceCollectedTotal))) : '',
             h('div', { class: 'li' }, h('span', {}, 'ဆိုင်ထဲ ငွေသားဝင် (အသားတင်)'), h('b', {}, money(pin.cash + col.cash - gasRefundToday)))
           ),
           h('div', { class: 'card' }, ts.length ? ts.map(s => {
@@ -3405,7 +3414,7 @@
     // =========================================================================
     // 6. TAB 5: ဒေတာ
     // =========================================================================
-    const APP_VER = 'v24-s63-dev (Split Payment UI fix + COD payment option + conditional delivery rider + COD labels)';
+    const APP_VER = 'v24-s64-dev (debt collection and outstanding balance summary fix)';
     const STORES = ['products', 'sales', 'gasEv', 'pays', 'stk', 'cf', 'meta'];
     const saveBlob = (name, blob) => {
       const u = URL.createObjectURL(blob), a = h('a', { href: u, download: name });
