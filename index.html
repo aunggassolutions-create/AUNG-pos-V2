@@ -7,7 +7,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <title>AUNG Gas Solutions POS v24-s60-dev</title>
+  <title>AUNG Gas Solutions POS v24-s63-dev</title>
   <style>
     :root {
       --navy: #0B1F3A;
@@ -2008,7 +2008,7 @@
           list, tot,
           h('details', { style: 'margin:8px 0' }, h('summary', { style: 'color:#5A6B82' }, 'ရက်စွဲ ပြောင်းရန် (မလိုရင် မထိပါနဲ့)'), dIn, dWarn, hBox),
           h('label', {}, 'ငွေပေးချေမှုနည်းလမ်း / အရောင်းအမျိုးအစား'), pay,
-          pHint, riderBox, cust, tagIn,
+          pHint, riderBox, split, cust, tagIn,
           h('label', { style: 'display:flex;align-items:center' }, prt, 'ပုံမှန်ရောင်းချမှုတွင် ဘောင်ချာ print ထုတ်မည်'),
           save,
           invoiceFirst,
@@ -3405,7 +3405,7 @@
     // =========================================================================
     // 6. TAB 5: ဒေတာ
     // =========================================================================
-    const APP_VER = 'v24-s61-dev (COD payment option + conditional delivery rider + COD labels)';
+    const APP_VER = 'v24-s63-dev (Split Payment UI fix + COD payment option + conditional delivery rider + COD labels)';
     const STORES = ['products', 'sales', 'gasEv', 'pays', 'stk', 'cf', 'meta'];
     const saveBlob = (name, blob) => {
       const u = URL.createObjectURL(blob), a = h('a', { href: u, download: name });
