@@ -1,59 +1,36 @@
-const CACHE_NAME = 'aung-gas-pos-v1';
-const ASSETS = [
-  './index.html',
-  './css/style.css',
-  './js/app.js',
-  './js/db.js',
-  './js/dashboard.js',
-  './js/sales.js',
-  './js/products.js',
-  './js/inventory.js',
-  './js/cylinders.js',
-  './js/oxygen.js',
-  './js/customers.js',
-  './js/expenses.js',
-  './js/reports.js',
-  './js/backup.js',
-  './manifest.json',
-  './assets/icon-192.png',
-  './assets/icon-512.png'
-];
-
-self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(ASSETS);
-    })
-  );
-  self.skipWaiting();
+// AUNG Gas Solutions POS v24-s62-dev Service Worker
+// Development-only cache namespace. Production caches are never selected for deletion.
+const CACHE_PREFIX = 'aung-gas-pos-dev-';
+const CACHE_NAME = 'aung-gas-pos-dev-v24-s62';
+const APP_SHELL = ['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png','./logo.png'];
+self.addEventListener('install', event => {
+  event.waitUntil((async()=>{
+    const cache=await caches.open(CACHE_NAME);
+    await cache.addAll(APP_SHELL);
+    await self.skipWaiting();
+  })());
 });
-
-self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    caches.keys().then((keys) => {
-      return Promise.all(
-        keys.map((key) => {
-          if (key !== CACHE_NAME) {
-            return caches.delete(key);
-          }
-        })
-      );
-    })
-  );
-  self.clients.claim();
+self.addEventListener('activate', event => {
+  event.waitUntil((async()=>{
+    const keys=await caches.keys();
+    await Promise.all(keys.filter(k=>k.startsWith(CACHE_PREFIX)&&k!==CACHE_NAME).map(k=>caches.delete(k)));
+    await self.clients.claim();
+  })());
 });
-
-self.addEventListener('fetch', (event) => {
-  event.respondWith(
-    caches.match(event.request).then((cachedResponse) => {
-      if (cachedResponse) {
-        return cachedResponse;
-      }
-      return fetch(event.request).catch(() => {
-        if (event.request.headers.get('accept').includes('text/html')) {
-          return caches.match('./index.html');
-        }
-      });
-    })
-  );
+self.addEventListener('message', event => {
+  if(event.data&&event.data.type==='SKIP_WAITING') event.waitUntil(self.skipWaiting());
+});
+self.addEventListener('fetch', event => {
+  const req=event.request;
+  if(req.method!=='GET') return;
+  const url=new URL(req.url), scope=new URL(self.registration.scope);
+  if(url.origin!==scope.origin||!url.href.startsWith(scope.href)) return;
+  if(url.hostname==='script.google.com'||url.hostname==='script.googleusercontent.com') return;
+  const isShell=APP_SHELL.some(p=>new URL(p,scope).href===url.href)||url.pathname.endsWith('/index.html')||url.pathname.endsWith('/manifest.webmanifest')||url.pathname.endsWith('/icon-192.png')||url.pathname.endsWith('/icon-512.png')||url.pathname.endsWith('/logo.png');
+  if(!isShell) return;
+  event.respondWith((async()=>{
+    const cache=await caches.open(CACHE_NAME);
+    try { const res=await fetch(req,{cache:'no-store'}); if(res&&res.ok) await cache.put(req,res.clone()); return res; }
+    catch(e){ const hit=await cache.match(req)||await cache.match('./index.html'); return hit||new Response('AUNG POS offline: app shell is not cached.',{status:503,headers:{'Content-Type':'text/plain; charset=utf-8'}}); }
+  })());
 });
