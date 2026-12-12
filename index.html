@@ -1661,8 +1661,8 @@
       pay.onchange = sync; sA.onchange = sync; sB.onchange = sync; aA.oninput = sync;
 
       const prt = h('input', { type: 'checkbox', style: 'width:auto;margin-right:8px' });
-      try { prt.checked = localStorage.getItem('aung_dev_prt') === '1'; } catch (e) {}
-      prt.onchange = () => { try { localStorage.setItem('aung_dev_prt', prt.checked ? '1' : '0'); } catch (e) {} };
+      try { prt.checked = localStorage.getItem('aung_prod_prt') === '1'; } catch (e) {}
+      prt.onchange = () => { try { localStorage.setItem('aung_prod_prt', prt.checked ? '1' : '0'); } catch (e) {} };
 
       const dIn = h('input', { type: 'date', max: dkey(Date.now()) });
       const hCb = h('input', { type: 'checkbox', checked: '', style: 'width:auto;margin-right:8px' });
@@ -2085,7 +2085,7 @@
       pays.filter(x => !x.voided).forEach(x => { get(x.cust).pd += Number(x.amount) || 0; });
       return Object.values(m).map(c => ({ ...c, bal: c.cr - c.pd }));
     }
-    // v24-s67-dev3: warn when voiding a credit sale would leave the customer overpaid
+    // v24-s67-prod1: warn when voiding a credit sale would leave the customer overpaid
     // (payments recorded against that credit are NOT reversed by voiding the sale).
     function voidDebtNote(s) {
       const cr = creditOf(s);

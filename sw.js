@@ -9,7 +9,7 @@ self.addEventListener('install', event => {
   event.waitUntil((async()=>{
     const cache=await caches.open(CACHE_NAME);
     // Required app files must cache successfully. Optional branding/PWA assets
-    // must not prevent the development app from installing when not packaged.
+    // must not prevent the production app from installing when not packaged.
     await cache.addAll(REQUIRED_SHELL);
     await Promise.all(OPTIONAL_SHELL.map(async path => {
       try { await cache.add(path); } catch (e) { /* optional asset unavailable */ }
