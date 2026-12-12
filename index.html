@@ -7,7 +7,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <title>AUNG Gas Solutions POS v24-s64-dev</title>
+  <title>AUNG Gas Solutions POS v24-s67-dev1</title>
   <style>
     :root {
       --navy: #0B1F3A;
@@ -1923,7 +1923,9 @@
         });
         // Pending invoice collection events are stored on sales.collections, not in pays.
         // Include receipts from older invoices in cash-in, but not in today's sales total.
-        sales.filter(s => !s.voided).forEach(s => (s.collections || []).forEach(c => {
+        // Collection events represent real receipts. Keep them in cash-in even if
+        // the related sale was later voided; voiding reverses the sale, not the receipt.
+        sales.forEach(s => (s.collections || []).forEach(c => {
           if (c.at < t0 || c.at > tEnd) return;
           (c.parts || []).forEach(p => {
             if (!(p.m in col)) return;
@@ -3428,7 +3430,7 @@
     // =========================================================================
     // 6. TAB 5: ဒေတာ
     // =========================================================================
-    const APP_VER = 'v24-s65-dev (allocated debt collection summary fix)';
+    const APP_VER = 'v24-s67-dev1 (voided sale receipt cash-flow fix)';
     const STORES = ['products', 'sales', 'gasEv', 'pays', 'stk', 'cf', 'meta'];
     const saveBlob = (name, blob) => {
       const u = URL.createObjectURL(blob), a = h('a', { href: u, download: name });
@@ -4012,7 +4014,9 @@
       }));
       // Pending/COD receipts are real cash-flow inflows on the collection date.
       // Keep them separate from the original pending invoice so they are not double-counted.
-      sales.filter(s => !s.voided).forEach(s => (s.collections || []).forEach(c => {
+      // Preserve actual COD/pending receipts after invoice void. A refund, if any,
+      // must be recorded separately as an explicit cash/wallet outflow.
+      sales.forEach(s => (s.collections || []).forEach(c => {
         if (c.at >= a && c.at <= b) (c.parts || []).forEach(x => {
           if (x.m === m) i += Number(x.a) || 0;
         });
@@ -4643,8 +4647,8 @@
           if (x.m in pin) pin[x.m] += Number(x.a) || 0;
         });
       }));
-      // Pending/COD invoice collections are cash receipts on the actual collection date.
-      sales.filter(s => !s.voided).forEach(s => (s.collections || []).forEach(c => {
+      // Pending/COD invoice collections remain real cash receipts even after invoice void.
+      sales.forEach(s => (s.collections || []).forEach(c => {
         if (c.at >= a && c.at <= b) (c.parts || []).forEach(x => {
           if (x.m in pin) pin[x.m] += Number(x.a) || 0;
         });
