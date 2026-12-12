@@ -7,7 +7,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <title>AUNG Gas Solutions POS v24-s67-dev2</title>
+  <title>AUNG Gas Solutions POS v24-s67-dev3</title>
   <style>
     :root {
       --navy: #0B1F3A;
@@ -1978,13 +1978,11 @@
           h('h2', {}, 'ယနေ့ ရောင်းချမှု: ' + money(actualTodaySales)),
           h('div', { class: 'card' },
             row('cash'), row('kpay'), row('wave'), row('aya'),
-            by.credit > 0 ? h('div', { class: 'li' }, h('span', {}, 'ယနေ့ ကြွေးရောင်းချမှု'), h('b', {}, money(by.credit))) : '',
             h('div', { class: 'li' }, h('span', {}, 'ယနေ့ ကြွေးကျန် (ယနေ့ရောင်းချမှု)'), h('b', {}, money(todayCreditOutstanding))),
             h('div', { class: 'li' }, h('span', {}, 'လက်ရှိ ကြွေးကျန် (ဖောက်သည်အားလုံး)'), h('b', { style: 'color:var(--red)' }, money(outstandingAllCustomers))),
             by.pending > 0 ? h('div', { class: 'li' }, h('span', {}, 'COD / Invoice မရသေးသောငွေ'), h('b', { style: 'color:var(--red)' }, money(by.pending))) : '',
             h('div', { class: 'li' }, h('span', {}, 'FOC (လှူ/လက်ဆောင်)'), h('b', {}, focN + ' ခု')),
             h('div', { class: 'li' }, h('span', {}, 'ကြွေးကောက်'), h('b', {}, money(debtCollectedTotal))),
-            unallocatedDebtCollectedTotal > 0.5 ? h('div', { class: 'li' }, h('span', {}, 'ကြိုတင်ငွေ/ပိုငွေ (ကြွေးထက် ပိုပေး)'), h('b', { style: 'color:var(--ok)' }, money(unallocatedDebtCollectedTotal))) : '',
             codCollectedTotal ? h('div', { class: 'li' }, h('span', {}, 'COD ကောက်ခံငွေ'), h('b', {}, money(codCollectedTotal))) : '',
             invoiceCollectedTotal ? h('div', { class: 'li' }, h('span', {}, 'Invoice ငွေလက်ခံ'), h('b', {}, money(invoiceCollectedTotal))) : '',
             h('div', { class: 'li' }, h('span', {}, 'ဆိုင်ထဲ ငွေသားဝင် (အသားတင်)'), h('b', {}, money(pin.cash + col.cash - gasRefundToday)))
@@ -2012,7 +2010,7 @@
                   onclick: async () => {
                     if (!(await requireAdmin('ရောင်းချမှု ပယ်ဖျက်ခြင်း'))) return;
                     if (!(await guardMonthLock(saleEffAt(s), msg))) return;
-                    if (!(await uiConfirm('ဒီရောင်းချမှုကို ပယ်ဖျက်မလား?'))) return;
+                    if (!(await uiConfirm('ဒီရောင်းချမှုကို ပယ်ဖျက်မလား?' + voidDebtNote(s)))) return;
                     const now = Date.now();
                     await run(['sales', 'cf', 'gasEv'], 'readwrite', t => {
                       t.objectStore('sales').put({ ...s, voided: true, voidedAt: now });
@@ -2086,6 +2084,18 @@
       cf.filter(e => e.type === 'ob' && !e.voided).forEach(e => { get(e.cust).cr += Number(e.amt) || 0; });
       pays.filter(x => !x.voided).forEach(x => { get(x.cust).pd += Number(x.amount) || 0; });
       return Object.values(m).map(c => ({ ...c, bal: c.cr - c.pd }));
+    }
+    // v24-s67-dev3: warn when voiding a credit sale would leave the customer overpaid
+    // (payments recorded against that credit are NOT reversed by voiding the sale).
+    function voidDebtNote(s) {
+      const cr = creditOf(s);
+      if (!(cr > 0)) return '';
+      const k = ck(s.cust) || '__unknown__';
+      const c = customers().find(x => x.key === k);
+      if (!c) return '';
+      const after = c.bal - cr;
+      if (after >= -0.5) return '';
+      return '\n\n⚠️ ' + c.name + ' ဆီက ပေးပြီးသား ငွေမှတ်တမ်းတွေ ကျန်နေမှာမို့ ပယ်ပြီးရင် ပိုငွေ ' + money(Math.abs(after)) + ' ဖြစ်သွားပါမယ်။ အဲဒီငွေက မှားမှတ်ထားတာဆိုရင် ဖောက်သည်စာမျက်နှာ → \"ပြန်ပေးခဲ့တာများ\" ထဲက ပယ်ဖျက်ပါ။';
     }
     const sd_ = t => new Date(t).toLocaleDateString('en-GB') + ' ' + new Date(t).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 
@@ -2423,7 +2433,7 @@
               onclick: async () => {
                 if (!(await requireAdmin('ရောင်းချမှု ပယ်ဖျက်ခြင်း'))) return;
                 if (!(await guardMonthLock(saleEffAt(x), msg))) return;
-                if (!(await uiConfirm('ဒီအရောင်းဘောင်ချာကို ပယ်ဖျက် (Void) လုပ်မလား? (ကြွေးစာရင်းထဲမှ အလိုအလျောက် ပြန်နှုတ်သွားပါမည်)'))) return;
+                if (!(await uiConfirm('ဒီအရောင်းဘောင်ချာကို ပယ်ဖျက် (Void) လုပ်မလား? (ကြွေးစာရင်းထဲမှ အလိုအလျောက် ပြန်နှုတ်သွားပါမည်)' + voidDebtNote(x)))) return;
                 const now = Date.now();
                 await run(['sales', 'cf', 'gasEv'], 'readwrite', t => {
                   t.objectStore('sales').put({ ...x, voided: true, voidedAt: now });
@@ -2446,7 +2456,22 @@
           )
         )) : h('small', {}, 'မရှိသေးပါ။')),
         h('h2', {}, 'ပြန်ပေးခဲ့တာများ'),
-        h('div', { class: 'card' }, ps.length ? ps.map(x => h('div', { class: 'li' }, h('span', {}, sd_(x.at) + ' · ' + PAY[x.method]), h('b', {}, money(x.amount)))) : h('small', {}, 'မရှိသေးပါ။'))
+        h('div', { class: 'card' }, ps.length ? ps.map(x => h('div', { class: 'li' }, h('span', {}, sd_(x.at) + ' · ' + PAY[x.method]),
+          h('span', { style: 'text-align:right' }, h('b', {}, money(x.amount)), ' ',
+            h('button', {
+              class: 'g',
+              style: 'padding:2px 8px;font-size:12px',
+              onclick: async () => {
+                if (!(await requireAdmin('ကြွေးပြန်ပေး မှတ်တမ်း ပယ်ဖျက်ခြင်း'))) return;
+                if (!(await guardMonthLock(x.at, msg))) return;
+                if (!(await uiConfirm(c.name + ' ရဲ့ ' + sd_(x.at) + ' က ' + money(x.amount) + ' (' + PAY[x.method] + ') ပြန်ပေးမှတ်တမ်းကို ပယ်ဖျက်မလား?\n\n(ကြွေးကျန်ထဲ ပြန်ပေါင်းထည့်မယ်၊ အဲဒီနေ့ ငွေသားဝင်ထဲကလည်း နှုတ်သွားပါမယ်)'))) return;
+                try {
+                  await put('pays', { ...x, voided: true, voidedAt: Date.now() });
+                  await reload();
+                  viewCustDetail(key);
+                } catch (e) { note(msg, 'မပယ်ဖျက်နိုင်ပါ: ' + (e && e.message || e)); }
+              }
+            }, 'ပယ်ဖျက်')))) : h('small', {}, 'မရှိသေးပါ။'))
       );
     }
 
@@ -3456,7 +3481,7 @@
     // =========================================================================
     // 6. TAB 5: ဒေတာ
     // =========================================================================
-    const APP_VER = 'v24-s67-dev2 (void history and outstanding daily credit)';
+    const APP_VER = 'v24-s67-dev3 (void repayment records and overpayment warning)';
     const STORES = ['products', 'sales', 'gasEv', 'pays', 'stk', 'cf', 'meta'];
     const saveBlob = (name, blob) => {
       const u = URL.createObjectURL(blob), a = h('a', { href: u, download: name });
