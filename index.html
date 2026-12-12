@@ -7,7 +7,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
-  <title>AUNG Gas Solutions POS v24-s67-dev1</title>
+  <title>AUNG Gas Solutions POS v24-s67-dev2</title>
   <style>
     :root {
       --navy: #0B1F3A;
@@ -1873,9 +1873,11 @@
             }).filter(Boolean)
           }))
         );
+        // Show voided invoices in today's activity history, but exclude them
+        // from all sales totals and stock/debt calculations via `ok` below.
         const ts = [
-          ...sales.filter(s => !s.voided && saleEffAt(s) >= t0 && !isDropoffSale(s)),
-          ...dropoffTodayRows.filter(s => !s.voided)
+          ...sales.filter(s => saleEffAt(s) >= t0 && (!isDropoffSale(s) || s.voided)),
+          ...dropoffTodayRows
         ].sort((a, b) => saleEffAt(b) - saleEffAt(a));
         const ok = ts.filter(s => !s.voided);
         const t1 = new Date(s0.getTime()); t1.setDate(t1.getDate() + 1);
@@ -1925,7 +1927,7 @@
         // Include receipts from older invoices in cash-in, but not in today's sales total.
         // Collection events represent real receipts. Keep them in cash-in even if
         // the related sale was later voided; voiding reverses the sale, not the receipt.
-        sales.forEach(s => (s.collections || []).forEach(c => {
+        sales.filter(s => !s.voided).forEach(s => (s.collections || []).forEach(c => {
           if (c.at < t0 || c.at > tEnd) return;
           (c.parts || []).forEach(p => {
             if (!(p.m in col)) return;
@@ -1946,6 +1948,28 @@
         );
         const debtCollectedTotal = Object.values(debtCol).reduce((a, n) => a + n, 0);
         const unallocatedDebtCollectedTotal = Object.values(unallocatedDebtCol).reduce((a, n) => a + n, 0);
+        // Outstanding balance of credit invoices issued today. Apply the same
+        // customer-level FIFO rule used by the debt summary: opening balances
+        // and older invoices consume payments before newer invoices.
+        const debtItems = [];
+        sales.filter(s => !s.voided && creditOf(s) > 0).forEach(s => {
+          debtItems.push({ key: ck(s.cust), at: saleEffAt(s), amount: Math.max(0, creditOf(s)), today: saleEffAt(s) >= t0 && saleEffAt(s) <= tEnd });
+        });
+        cf.filter(e => e.type === 'ob' && !e.voided).forEach(e => {
+          debtItems.push({ key: ck(e.cust), at: Number(e.at) || 0, amount: Math.max(0, Number(e.amt) || 0), today: false });
+        });
+        debtItems.sort((a, b) => a.at - b.at);
+        const paidByCustomer = new Map();
+        [...pays].filter(x => !x.voided).sort((a, b) => (a.at || 0) - (b.at || 0)).forEach(x => {
+          const key = ck(x.cust);
+          paidByCustomer.set(key, (paidByCustomer.get(key) || 0) + Math.max(0, Number(x.amount) || 0));
+        });
+        let todayCreditOutstanding = 0;
+        debtItems.forEach(item => {
+          const paid = Math.min(item.amount, paidByCustomer.get(item.key) || 0);
+          paidByCustomer.set(item.key, Math.max(0, (paidByCustomer.get(item.key) || 0) - paid));
+          if (item.today) todayCreditOutstanding += item.amount - paid;
+        });
         const codCollectedTotal = Object.values(codCol).reduce((a, n) => a + n, 0);
         const invoiceCollectedTotal = Object.values(invoiceCol).reduce((a, n) => a + n, 0);
         const outstandingAllCustomers = customers().reduce((a, c) => a + Math.max(0, Number(c.bal) || 0), 0);
@@ -1954,7 +1978,7 @@
           h('h2', {}, 'ယနေ့ ရောင်းချမှု: ' + money(actualTodaySales)),
           h('div', { class: 'card' },
             row('cash'), row('kpay'), row('wave'), row('aya'),
-            h('div', { class: 'li' }, h('span', {}, 'ယနေ့ အကြွေးရောင်း'), h('b', {}, money(by.credit))),
+            h('div', { class: 'li' }, h('span', {}, 'ယနေ့ ကြွေးကျန် (ယနေ့ရောင်းချမှု)'), h('b', {}, money(todayCreditOutstanding))),
             h('div', { class: 'li' }, h('span', {}, 'လက်ရှိ ကြွေးကျန် (ဖောက်သည်အားလုံး)'), h('b', { style: 'color:var(--red)' }, money(outstandingAllCustomers))),
             by.pending > 0 ? h('div', { class: 'li' }, h('span', {}, 'COD / Invoice မရသေးသောငွေ'), h('b', { style: 'color:var(--red)' }, money(by.pending))) : '',
             h('div', { class: 'li' }, h('span', {}, 'FOC (လှူ/လက်ဆောင်)'), h('b', {}, focN + ' ခု')),
@@ -3430,7 +3454,7 @@
     // =========================================================================
     // 6. TAB 5: ဒေတာ
     // =========================================================================
-    const APP_VER = 'v24-s67-dev1 (voided sale receipt cash-flow fix)';
+    const APP_VER = 'v24-s67-dev2 (void history and outstanding daily credit)';
     const STORES = ['products', 'sales', 'gasEv', 'pays', 'stk', 'cf', 'meta'];
     const saveBlob = (name, blob) => {
       const u = URL.createObjectURL(blob), a = h('a', { href: u, download: name });
@@ -4014,9 +4038,9 @@
       }));
       // Pending/COD receipts are real cash-flow inflows on the collection date.
       // Keep them separate from the original pending invoice so they are not double-counted.
-      // Preserve actual COD/pending receipts after invoice void. A refund, if any,
-      // must be recorded separately as an explicit cash/wallet outflow.
-      sales.forEach(s => (s.collections || []).forEach(c => {
+      // A voided invoice reverses its linked COD/pending collections as part of
+      // the automatic void operation; do not retain those receipts in cash flow.
+      sales.filter(s => !s.voided).forEach(s => (s.collections || []).forEach(c => {
         if (c.at >= a && c.at <= b) (c.parts || []).forEach(x => {
           if (x.m === m) i += Number(x.a) || 0;
         });
